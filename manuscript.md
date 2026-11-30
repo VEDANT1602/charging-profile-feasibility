@@ -131,7 +131,7 @@ The workplace replay uses one campus dataset, a restricted set of busy dates, co
 
 The artifact includes both current timing runs, the shuffled order for every measurement, all witness schedules, and the older solver comparison. The analysis script rebuilds Tables 2 and 3 from the raw clocks and computes break-even counts for both contracts and all three screens. The standalone six-session example reproduces the older presolve discrepancy without the dataset. Derived session counts retain the source’s CC BY 4.0 attribution.
 
-I am the sole author. I designed the study and interpreted the results. I used OpenAI Codex to help develop the methods, write and run the analysis code, and draft the manuscript. A local Qwen2.5 model suggested line edits to an earlier draft.
+I am the sole author. I designed the study, directed the development of the methods, and interpreted the results. I led the drafting and revision of the manuscript and take responsibility for its final content. OpenAI Codex wrote and ran the analysis code under my instructions and ongoing supervision. I also used Codex to work out details of the methods and produce draft text. A local Qwen2.5 model suggested line edits to an earlier draft.
 
 ## References
 

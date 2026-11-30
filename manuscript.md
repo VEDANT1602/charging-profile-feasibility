@@ -1,11 +1,11 @@
-# Verifying aggregate charging commitments before dispatch
+# When screening charging commitments costs more than solving them
 
 **Vedant Thaker**  
 Preprint · 30 November 2026
 
 ## Abstract
 
-A charging profile can satisfy every interval energy limit and still leave a fleet without a schedule that delivers it. I tested whether checking the parity of hourly loads could rule out enough impossible bids to save dispatch time. On fleets of 20 to 100 sessions constructed from workplace records, the check rejected 30 of 59 impossible exact bids. Across all exact bids, direct integer scheduling averaged 7.37 ms per offer. Adding the parity check raised that to 8.17 ms, with setup spread over 16 offers per fleet. Allowing one 3.3-kWh transfer made every tested midpoint between schedules deliverable. For a buyer evaluating short batches like these, asking for a schedule directly was faster overall.
+Should a dispatcher screen a batch of charging offers or go straight to the integer solver? I compared those choices on 192 constructed offers across twelve workplace-derived rosters of 20 to 100 sessions. Direct scheduling took 7.37 ms per exact offer. A parity-conditioned screen caught 30 of 59 infeasible offers, yet the screened pipeline took 8.17 ms. The paired increase was 0.79 ms per offer (95% bootstrap interval 0.66 to 1.02 ms, resampling the four source-date anchors). Adding a continuous relaxation caught 55 of 59 and took 9.30 ms. An independent solver agreed on all 384 decisions under the exact and one-transfer contracts. At an eight-hour horizon and sixteen offers per roster, direct dispatch was the faster choice on average.
 
 ## The missing start time
 
@@ -17,11 +17,7 @@ Figure 1. Four devices can deliver either profile A or B. The offered profile is
 
 I chose the commitment as the unit of analysis because scheduling cost can change very little when the delivered profile changes by a slot. Chen and Qin [1] and Davoudi, Chen and Qin [2] show how to recover a low-cost, implementable schedule after relaxing non-preemptive starts. A customer who has already agreed to a particular profile asks for a different guarantee. The schedule needs to match the agreed profile within the buyer's tolerance.
 
-This study makes three comparisons.
-
-- On fleets small enough to enumerate, I measure how many integer offers pass familiar flexibility bounds despite having no implementing schedule.
-- I derive a parity-conditioned interval test and check it against both exhaustive starts and a continuous start-variable model.
-- On workplace-derived rosters I charge the screen for its setup and compare the resulting decision time with direct integer dispatch. A second contract lets one energy quantum move between hours.
+An operator could test the bid cheaply, then ask for starts only if the test passes. The four-device example lets us count exactly where such a screen fails. The workplace rosters put a price on using it: the test must save more solver time than it takes to build its table and check all sixteen offers.
 
 ## Feasible averages and deliverable offers
 
@@ -37,7 +33,7 @@ A slot test enforces fixed total energy and each slot's individual lower and upp
 
 The conditioned test keeps more detail. A signature records the parity of every slot, so (0, 2, 1, 3) has signature (0, 0, 1, 1). Start with the all-zero signature and zero energy. For each trace of the next device, take the bitwise exclusive-or of its signature with each stored signature and add its interval energies to the stored extrema. When several transitions arrive at a signature, keep the smallest and largest energy on each interval. A proposed profile must have an attainable signature and respect all the bounds stored for it.
 
-Induction proves the extrema are exact for each signature and interval. The empty schedule initializes the table. Every partial schedule at the next step extends one earlier schedule with one admissible trace, all of which the update considers. This also explains why passing the test leaves a gap. Different schedules can attain the required bounds on different intervals. For D devices, at most A starts per device, K = T(T+1)/2 intervals and at most R reachable signatures in any layer, a sparse update needs O(D × A × R × K) arithmetic operations and O(R × K) memory. The implementation for eight slots allocates room for all 256 signatures. Growth with the horizon limits this approach even when few new devices arrive.
+The empty schedule initializes the table. Every subsequent schedule extends a shorter one by one admissible trace, so the stored extrema are exact for each signature and interval. Different intervals can reach their extrema on different schedules. A profile can therefore survive every interval check and still be undeliverable. With D devices, at most A starts per device, K = T(T+1)/2 intervals and at most R reachable signatures per layer, a sparse update takes O(D × A × R × K) operations and O(R × K) memory. The tested code allocates all 2^T signatures. Eight slots require 256 rows. Moving to sixteen would require 65,536 rows before accounting for the extra intervals. These experiments give no timing evidence for a finer grid.
 
 ## Exact counts on small fleets
 
@@ -63,7 +59,7 @@ The flow argument predicts the first column. Raising two device ratings on those
 
 The second experiment starts from the National Renewable Energy Laboratory's Workplace Charging Data, distributed by the Open Energy Data Initiative [7]. Its data dictionary distinguishes when the vehicle connected and disconnected from when power actually flowed. It also records delivered energy and the maximum charging power, with nominal 3.3 and 6.6 kW levels [8]. These observations anchor the availability windows and approximate ratings. Non-preemptive rectangular charging is a scheduling assumption.
 
-I used the Oak Ridge mirror of the dataset. Of 40,972 records, 30,276 lacked at least one required, parseable field. I retained finite positive delivered energy and measured peak power within 0.5 kW of a nominal rating, excluded overnight or reversed intervals, and intersected the remaining plug windows with 08:00–16:00 on the reported local clock. Each session could use only whole hours in that window. Its modeled duration in hours was delivered kWh divided by nominal kW, rounded to the nearest integer, with ties rounded up. I kept positive durations that fitted the window. The resulting 7,950 sessions span 615 dates. The mean absolute difference between modeled and measured energy was 1.26 kWh. A 3.3-kW power quantum lasting one hour is 3.3 kWh.
+The Oak Ridge mirror contained 40,972 records. Of these, 30,276 (73.9%) lacked a required, parseable field. I retained positive delivered energy and measured peak power within 0.5 kW of 3.3 or 6.6 kW, excluded overnight or reversed intervals, and intersected each plug window with 08:00–16:00 on the reported local clock. I divided delivered kWh by nominal kW and rounded to the nearest hour, with ties rounded up. Only positive durations that fitted whole hours in the plug window remained. The 7,950 retained sessions (19.4% of the source records) span 615 dates. Modeled energy differed from measured energy by 1.26 kWh on average in absolute value. Each 3.3-kW quantum supplies 3.3 kWh in an hour.
 
 Thirty-three dates contained at least 50 retained sessions. Four anchor dates at equally spaced mid-quantiles of this list supplied the rosters. On each anchor date I sampled same-day fleets of 20 and 50 without replacement. No date contained 100 retained sessions; the maximum was 64. For 100, I pooled dates with eligible sessions starting at the anchor. Each such pool drew on two or three dates spanning two to five calendar days. I then sampled 100 and superposed their clock hours on one artificial workday. The four anchors fell between October 2019 and January 2020. Sizes from the same anchor can reuse sessions. The largest fleets are a load-size stress test, not observations of 100 simultaneous customers.
 
@@ -79,13 +75,13 @@ Four pipelines use the same integer backend. The four variants are direct MILP, 
 
 I used the HiGHS backend in SciPy 1.11.2 on a Windows Intel CPU, with one solver thread, a warm-up solve and a one-second limit per solver invocation [9]. Any valid integral incumbent counts as a feasible schedule after checking its group counts, starts and aggregate power. A limit without a witness or proof counts as unresolved. For each query, budget and fleet I timed five repetitions in shuffled pipeline order. I took the median wall time per query, then averaged over queries. For each fleet I also timed three independent constructions of the common grouped model and of each screen from its individual device traces. Each pipeline pays the median of its required setup costs once per batch of 16 offers at a given budget. Offer generation, writing output and independent verification are outside the clock. The LP-plus-MILP pipeline can spend a solver limit at each stage.
 
-An early cross-check found two disagreements with presolve enabled in this SciPy/HiGHS build. An individual-start model rejected one exact 100-session bid, and the grouped model rejected one 50-session bid with a one-quantum tolerance. The archive gives explicit valid starts for both. For the final timing comparison I disabled presolve for every solver call. I then checked all 384 decisions using individual binary starts and a separate formulation that bounds the absolute deviations on both sides. Both formulations use HiGHS. Agreement checks the modeling and decisions on these inputs. The cause of the earlier discrepancies remains open.
+Two offers exposed a problem in the archived SciPy 1.11.2 build, which identifies its HiGHS backend as 1.2.0. With presolve on, individual binary starts rejected one exact 100-session offer, and grouped starts rejected one 50-session offer under tolerance. Each has an explicit schedule. Turning presolve off recovered both. A six-session reduction of the second case permits just 432 start combinations, five of which meet the contract. The old presolver rejects it. HiGHS 1.16.0 solves both original cases with presolve on and off. With presolve on it also agrees on all 384 grouped decisions. The archived timing measurements use the old build with presolve disabled in every arm.
 
 ## Solver time and contract tolerance
 
-Across the 192 distinct offers, direct dispatch rejected 59 at exact delivery and 44 with the tolerance. The ordinary interval test rejected 12 and 10, respectively. Conditioned intervals rejected 30 and 11. Adding the continuous LP rejected another 25 exact and 33 tolerant offers before the integer solver was called. Every final pipeline decision agreed with the separate binary formulation, and the verifier reconstructed a legal schedule for each of the 281 feasible offer–budget pairs. No final run reached its time limit.
+The 192 offers yielded 59 rejections under exact delivery and 44 under the one-transfer contract. Ordinary intervals caught 12 and 10 before integer dispatch. Conditioned intervals caught 30 and 11. Adding the continuous LP raised those counts to 55 and 44. I checked the complete decisions with a second solver, COIN-OR CBC 2.10.3 [10]. Its model assigns binary start choices to individual sessions and uses separate per-hour surplus and deficit indicators. CBC agreed on all 103 infeasible decisions and returned schedules for the other 281. Each returned schedule was reconstructed from its starts and checked against the contract. No final decision timed out.
 
-Timing changed the conclusion suggested by rejection counts. On exact offers the direct solver averaged 7.37 ms per bid, including setup. Ordinary intervals averaged 7.41 ms, conditioned intervals 8.17 ms, and adding the LP increased the mean to 9.30 ms. With a one-quantum tolerance the means rose to 7.76, 8.25, 9.23 and 10.29 ms, respectively. The 20-session, exact-contract group was the exception: conditioned intervals took 5.08 ms against 5.47 ms for direct dispatch. The mean for the larger groups went the other way. Timing differences of a few tenths of a millisecond on one machine are descriptive.
+Direct dispatch took 7.37 ms per exact offer (Table 2). Ordinary intervals added 0.04 ms on average, conditioned intervals added 0.79 ms, and adding the LP to the conditioned test cost 1.93 ms over direct dispatch. Those differences use the unrounded timings. The twenty-session group did favor the conditioned screen on the exact contract, at 5.08 ms versus 5.47 ms. The larger fleets reversed that result. With one transfer allowed, the four means were 7.76, 8.25, 9.23 and 10.29 ms per offer.
 
 Table 2. Mean milliseconds per offer, including setup spread across 16 offers per fleet. Each size and budget covers 64 offers on four rosters. The last column tests conditioned intervals and the LP before invoking the MILP.
 
@@ -98,19 +94,21 @@ Table 2. Mean milliseconds per offer, including setup spread across 16 offers pe
 | 50 | 1 | 9.04 | 9.39 | 10.45 | 11.36 |
 | 100 | 1 | 8.60 | 9.32 | 10.94 | 12.02 |
 
-The bid generator mattered at least as much as fleet size. With exact delivery, two of 48 random-start midpoints failed, compared with 11 of 48 midpoints seeded from low-cost schedules. One transfer repaired all 13. Offers drawn from the slot box accounted for 46 of 59 exact failures and all 44 failures remaining under tolerance. All 48 offers made directly from legal starts passed both contracts. The median time to build the conditioned table rose from 3.53 ms at 20 sessions to 29.18 ms at 100. On a batch of mostly deliverable midpoints there is little integer-solver work for that table to avoid.
+I paired the pipelines on each of the twelve rosters. For uncertainty I resampled the four source-date anchors, keeping the three rosters drawn from each anchor’s overlapping source pools together with their offers and repetitions. The 256 ordered draws give a 95% percentile bootstrap interval of 0.66 to 1.02 ms for the conditioned screen’s added cost per exact bid. For ordinary intervals it spans −0.10 to 0.19 ms. With one transfer, the conditioned screen added 1.47 ms (1.24 to 1.64). The four anchors were selected from busy dates. These intervals describe sensitivity to their composition on this machine, and give little information about a new site.
+
+Of 48 random-start midpoints, two failed exact delivery. Of 48 midpoints seeded from low-cost schedules, eleven failed. One transfer repaired all thirteen. These bids were averages made by shifting only one two-unit device. In 65 of the 96 midpoint offers, a generating schedule was exactly one transfer away. That accounted for twelve of the thirteen failed exact bids. For the thirteenth, either parent was two transfers away, so the one-transfer repair had to use a different schedule. The slot-box offers were less forgiving: 46 of 48 failed exact delivery and 44 still failed with a transfer. Every one of the 48 offers made from legal starts passed both contracts.
 
 ## Choosing the acceptance rule
 
-A fixed-profile contract needs a start schedule or a proof that none can work. The small fleets show that even a convex-hull membership certificate and sharp bounds on every interval with the right parity can leave an impossible offer standing. The workplace replay adds an economic constraint on the algorithm itself: rejected bids must save enough solver time to repay preprocessing. Reusing the same fleet longer, changing the bid mix, or changing the integer solver could change that comparison.
+For the workload in Table 2, I would send an exact hourly offer directly to the integer solver. Building the conditioned table took a median 3.53 ms for twenty sessions and 29.18 ms for a hundred. Sixteen offers were too few to recover the cost on average. The screen did reject offers that the continuous relaxation admitted, as the enumeration shows. Whether that pruning pays at longer horizons or on harder integer models remains unmeasured.
 
 The workplace replay uses one campus dataset, a restricted set of busy dates, complete cases and an hourly approximation to charging. Tapering, controlled charging, losses and charger-sharing constraints would alter the feasible set. A bid with a penalty for delay needs a distance-sensitive tolerance. A plausible next deployment test would keep the original power traces at finer resolution and use a real sequence of bids with its contractual tolerance and fleet turnover. The reported timing results describe this eight-hour dispatch problem and this solver configuration.
 
-## Artifact and contributions
+## Replication materials and authorship
 
-The companion code reconstructs the session counts, reproduces the small-fleet enumeration and provides both a live timing benchmark and an independent binary-start audit. Source data are attributed under CC BY 4.0. The archive includes the aggregate session counts, solver settings, individual decisions and feasible witnesses needed to recheck the reported numbers.
+The artifact includes every timed run, each roster and offer, and the archived and CBC witness schedules. The timing script rebuilds the paired roster differences and their bootstrap intervals. The presolve script replays the two full cases, and the six-session example can run independently of the dataset. Derived session counts retain the source’s CC BY 4.0 attribution.
 
-Vedant Thaker is the sole author. He chose the research direction, designed the study and analyzed the results. He used OpenAI Codex for methods development, implementation, computation, literature checks and drafting. A local Qwen2.5 model suggested edits to an earlier draft.
+I am the sole author. I designed the study and interpreted the results. I used OpenAI Codex to help develop the methods, write and run the analysis code, and draft the manuscript. A local Qwen2.5 model suggested line edits to an earlier draft.
 
 ## References
 
@@ -131,3 +129,5 @@ Vedant Thaker is the sole author. He chose the research direction, designed the 
 [8] C. Neuman, A. Meintz and M. Jun. Workplace Charging Data Collection and Behavior. NREL/TP-5400-77515, 2021. https://www.govinfo.gov/content/pkg/GOVPUB-E9-PURL-gpo184523/pdf/GOVPUB-E9-PURL-gpo184523.pdf
 
 [9] SciPy developers. scipy.optimize.milp. SciPy 1.11.2 API reference, 2023. https://docs.scipy.org/doc/scipy-1.11.2/reference/generated/scipy.optimize.milp.html
+
+[10] COIN-OR Cbc developers. COIN-OR Branch-and-Cut solver. The independent audit used CBC 2.10.3 distributed with PuLP 3.3.0. https://github.com/coin-or/Cbc

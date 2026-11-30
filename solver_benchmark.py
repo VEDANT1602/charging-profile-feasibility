@@ -101,7 +101,7 @@ def passes_screen(target, tolerance, table, conditioned):
     return bool(np.any(np.all((lo <= energy) & (energy <= hi), axis=1)))
 
 
-def make_targets(choices, seed, draws):
+def make_targets(choices, seed, draws, include_parent=False):
     rng = random.Random(seed)
     lower = sum(c.min(axis=0) for c in choices)
     upper = sum(c.max(axis=0) for c in choices)
@@ -110,6 +110,7 @@ def make_targets(choices, seed, draws):
     assert doubles
     for family in CASES:
         for ix in range(draws):
+            parent = None
             if family == "slot_box":
                 order = rng.sample(range(T), T)
                 proposal = lower.copy()
@@ -129,6 +130,7 @@ def make_targets(choices, seed, draws):
                     ids = [rng.randrange(len(c)) for c in choices]
                 proposal = sum(c[i] for c, i in zip(choices, ids))
                 if family != "scheduled":
+                    parent = proposal
                     j = rng.choice(doubles)
                     moves = [a for a in range(len(choices[j])) if a != ids[j]]
                     if family == "boundary_midpoint":
@@ -136,7 +138,8 @@ def make_targets(choices, seed, draws):
                         moves = [a for a in moves if costs[j][a] == best]
                     alt = rng.choice(moves)
                     proposal = proposal + (choices[j][alt] - choices[j][ids[j]]) // 2
-            yield family, ix, np.asarray(proposal, dtype=int)
+            offer = family, ix, np.asarray(proposal, dtype=int)
+            yield (*offer, parent) if include_parent else offer
 
 
 class Dispatch:

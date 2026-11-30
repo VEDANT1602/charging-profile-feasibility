@@ -110,7 +110,7 @@ The workplace replay uses one campus dataset, a restricted set of busy dates, co
 
 The companion code reconstructs the session counts, reproduces the small-fleet enumeration and provides both a live timing benchmark and an independent binary-start audit. Source data are attributed under CC BY 4.0. The archive includes the aggregate session counts, solver settings, individual decisions and feasible witnesses needed to recheck the reported numbers.
 
-Vedant Thaker designed the study and analyzed the results. He selected the research directions and provided the project brief and writing references. OpenAI Codex assisted with the methods, implementation, computations, literature checks and manuscript drafting and editing. A locally run Qwen2.5 model suggested wording for an earlier version.
+Vedant Thaker is the sole author. He chose the research direction, designed the study and analyzed the results. He used OpenAI Codex for methods development, implementation, computation, literature checks and drafting. A local Qwen2.5 model suggested edits to an earlier draft.
 
 ## References
 

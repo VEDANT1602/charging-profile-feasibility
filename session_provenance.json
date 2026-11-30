@@ -1,0 +1,14 @@
+{
+  "source": "https://ornl.opendatasoft.com/api/explore/v2.1/catalog/datasets/workplace-charging-data/exports/csv",
+  "sha256": "0d5803dd6e63ba68e66ce7bab0bf57ce6d1dd2929d7c11aae1976e18b0e684be",
+  "rows": {
+    "source": 40972,
+    "kept": 7950,
+    "hour_grid": 1781,
+    "outside_power_energy": 937,
+    "missing": 30276,
+    "non_same_day": 28
+  },
+  "dates": 615,
+  "mean_abs_energy_rounding_kwh": 1.2591465408804983
+}

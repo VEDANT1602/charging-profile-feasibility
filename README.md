@@ -1,54 +1,47 @@
-# Which aggregate charging profiles can a fleet deliver?
+# Verifying aggregate charging commitments before dispatch
 
-Research and artifact maintainer: Vedant Thaker.
+**Vedant Thaker · Independent preprint · 30 November 2026**
 
-If several devices can move their start times but must run to completion, a feasible average power profile may be impossible to deliver in a particular dispatch. This study tests exact delivery, one proposed integer profile at a time. It pairs a continuous start-time relaxation with a dynamic program that keeps separate interval bounds for different patterns of odd and even slot loads. [Read the paper (PDF)](manuscript.pdf) · [Download for Purdue University](https://github.com/VEDANT1602/charging-profile-feasibility/releases/download/working-paper-v1.1/Purdue_University_Junjie_Qin_Charging_Profile_Feasibility_Vedant_Thaker.pdf) · [Manuscript text](manuscript.md)
+A fleet sometimes offers a charging profile that is the average of two legal schedules, even though no set of device starts can produce it. This study compares exact integer dispatch with tests that screen a proposed profile before dispatch. [Read the preprint](manuscript.pdf) · [Read the manuscript source](manuscript.md)
 
-![Four-device example comparing two feasible power profiles, their mean and one repair](figure.png)
+![Two deliverable profiles, an undeliverable average, and a feasible repair](figure.png)
 
-## Findings
+## Results
 
-On 24 mixed-rating, wide-window four-device fleets, the continuous relaxation accepted 6,073 profiles. Exhaustive schedules delivered 2,713. The combined screen rejected 3,213 of the 3,360 extra profiles and kept all 2,713 deliverable offers. Of the 147 remaining errors, 134 could be repaired by moving one energy quantum between slots. On 12 separate five-device fleets, the combined screen left 18 of 2,086 errors.
+- **Small fleets.** Exhaustive enumeration supplies the exact feasible sets for 108 fleets and 66,801 fleet–profile pairs. In the mixed-rating, wide-window group, adding parity-conditioned interval bounds to the continuous relaxation cut false accepts from 3,360 to 147. [Counts](results.csv) · [Counterexamples](witnesses.json)
+- **Workplace-derived fleets.** Twelve rosters of 20, 50 or 100 charging sessions supplied 192 offers. With exact delivery, 59 were infeasible. Allowing one 3.3-kWh energy transfer reduced that count to 44. The largest rosters combine sessions observed on different dates. [Roster construction](prepare_sessions.py) · [Source counts](session_provenance.json) · [Offers](solver_queries.csv)
+- **Solver time.** The conditioned screen rejected 30 of the 59 impossible exact offers before solving the integer model. Direct dispatch still averaged 7.37 ms per exact offer, compared with 8.17 ms with the screen. These archived means include setup spread across 16 offers per fleet under each contract. Timing varies by machine and workload. [Timing records](solver_runs.csv) · [Solver environment](solver_environment.json)
 
-The result concerns exact commitments on short simulated horizons with known device parameters and quantized ratings. The 66,801 evaluated fleet–profile pairs exhaust the integer proposals inside each fleet's slot bounds at its required total energy. An actual bidding process would put different probabilities on those profiles. The study measures neither grid hosting capacity nor runtime savings against a production solver.
+## Reproduce the study
 
-## Relation to prior work
+The archived benchmark used Python 3.11.9, NumPy 1.26.0 and SciPy 1.11.2 with one solver thread. Install Matplotlib to rebuild the figure. From the repository root, run the following commands in a compatible Python environment.
 
-The device model follows Chen and Qin's non-preemptive scheduling work and its extension by Davoudi, Chen and Qin. Their cost-based relaxation and rounding results motivate a question about the deliverability of a *specified* profile. Gu, Chen and Qin's flexible-connection study provides the interconnection application. Telemetry, data-center operations and feeder constraints remain outside this experiment. [Scheduling model](https://engineering.purdue.edu/people/junjie.qin.1/ECC22Extended.pdf) · [Extended scheduling study](https://arxiv.org/abs/2503.04909) · [Flexible connection](https://arxiv.org/abs/2510.11476)
-
-The intended venue is the **ACM International Conference on Future and Sustainable Energy Systems (e-Energy 2027), Control and energy systems track**. Short-horizon flexibility modeling and commitment verification are the relevant topics. The broader research connection is Junjie Qin's work at Purdue on power and energy systems, including flexible integration of large loads. [Conference](https://energy.acm.org/conferences/eenergy/2027/) · [Purdue research](https://engineering.purdue.edu/people/junjie.qin.1/research.html) · [Recruiting post](https://www.linkedin.com/posts/junjie-qin-aa6b0048_as-ai-agents-are-quickly-redefining-how-we-share-7531755695977795585-GRJ6/)
-
-## Reproduce
-
-From the artifact directory, use Python 3.11 or a compatible version. The recorded run used Python 3.11.9, NumPy 1.26.0, SciPy 1.11.2 and Matplotlib 3.7.3. All inputs are generated locally from the fixed seeds. No private or external dataset is required.
-
-~~~sh
-python -m pip install -r requirements.txt
+```sh
+python -m pip install numpy==1.26.0 scipy==1.11.2 matplotlib
 python run.py
-python verify.py
-~~~
-
-The standard check enumerates every joint start by Cartesian product, compares the dynamic program against the direct per-signature bounds on every candidate, and checks nearest-profile repair distances. It also solves a separate start-weight linear program for representatives of every observed screen classification in each fleet (718 solves). To repeat the independent continuous check for all 66,801 proposals, run the following command.
-
-~~~sh
 python verify.py --all-lp
-~~~
-
-Rebuild Figure 1 with the optional plotting dependency.
-
-~~~sh
-python -m pip install -r requirements-plot.txt
 python make_figure.py
-~~~
+python verify_benchmark.py --independent
+python solver_benchmark.py --smoke
+```
 
-## Files and measures
+The independent audit reconstructs all 281 feasible schedules and checks all 384 offer–contract decisions with an individual-session binary formulation. Both formulations use HiGHS. Two saved cases contain valid starts for proposals that an earlier presolve-enabled configuration rejected. The final comparison disables presolve in each arm. [Regression cases](solver_regression.json) · [Feasible schedules](solver_witnesses.json)
 
-| File | Contents |
-|---|---|
-| [run.py](run.py) | Generates the paired fleets and transfer study, evaluates all screens and writes the results. |
-| [results.csv](results.csv) | One row per fleet, with seed, exact device parameters, counts by screen and one-quantum repair statistics. |
-| [witnesses.json](witnesses.json) | Three integer profiles accepted by the continuous relaxation, with exact fleet and nearest deliverable repair. |
-| [verify.py](verify.py) | Independent Cartesian-product schedules, interval extrema, repair distances and fractional-start LP checks. |
-| [make_figure.py](make_figure.py) | Reconstructs the illustrated counterexample from the witness and chooses a pair of attainable profiles with the promised midpoint. |
+Write a fresh timing run into a separate directory, then validate its decisions. The benchmark times four pipelines, with five repetitions per offer and contract. It records 7,680 pipeline runs.
 
-The device tuple gives release, duration, number of consecutive allowed starts and rated power. Slots are zero-based. The end of a device's run is exclusive. The CSV columns `slot`, `interval`, `interval_parity`, `subset`, `hull`, `hull_parity`, `conditional`, `hull_conditional` and `exact` count **accepted** profiles. Subtract `exact` from any screen count to recover its false accepts. The `one_move` and `max_moves` columns use half the minimum sum of absolute slot differences to an attainable profile, evaluated only over the screen's false accepts. A zero maximum means there were no false accepts.
+```sh
+python solver_benchmark.py --output fresh-timings
+python verify_benchmark.py --input fresh-timings --independent
+```
+
+## Where the sessions came from
+
+Christopher Neuman, Andrew Meintz and Myungsoo Jun released the NREL workplace charging data under CC BY 4.0. This repository distributes derived counts by date and modeled load characteristics. From 40,972 source rows, 7,950 sessions met the availability, power and hourly-grid conditions. The 100-session rosters superpose observations from two or three dates onto one artificial workday. The manuscript describes the sampling, energy rounding and limits of this construction. [Original data and license](https://data.openei.org/submissions/8237) · [Oak Ridge mirror](https://ornl.opendatasoft.com/explore/assets/workplace-charging-data/) · [Derived counts](session_counts.csv)
+
+To reconstruct the derived counts from the Oak Ridge CSV export, run `python prepare_sessions.py --source path/to/export.csv`. The archive records the input SHA-256 in the provenance file.
+
+## Intended venue
+
+IEEE Transactions on Smart Grid covers demand response and electric-vehicle integration. The paper addresses the customer-side feasibility of an hourly charging commitment. [Publisher's scope](https://ieee-pes.org/publications/transactions-on-smart-grid/)
+
+[Download the latest preprint](https://github.com/VEDANT1602/charging-profile-feasibility/releases/latest)

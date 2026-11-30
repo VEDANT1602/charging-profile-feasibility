@@ -2,7 +2,7 @@
 
 Research and artifact maintainer: Vedant Thaker.
 
-If several devices can move their start times but must run to completion, a feasible average power profile may be impossible to deliver in a particular dispatch. This study tests exact delivery, one proposed integer profile at a time. It pairs a continuous start-time relaxation with a dynamic program that keeps separate interval bounds for different patterns of odd and even slot loads. [Read the paper (PDF)](manuscript.pdf) · [Manuscript text](manuscript.md)
+If several devices can move their start times but must run to completion, a feasible average power profile may be impossible to deliver in a particular dispatch. This study tests exact delivery, one proposed integer profile at a time. It pairs a continuous start-time relaxation with a dynamic program that keeps separate interval bounds for different patterns of odd and even slot loads. [Read the paper (PDF)](manuscript.pdf) · [Download for Purdue University](https://github.com/VEDANT1602/charging-profile-feasibility/releases/download/working-paper-v1.1/Purdue_University_Junjie_Qin_Charging_Profile_Feasibility_Vedant_Thaker.pdf) · [Manuscript text](manuscript.md)
 
 ![Four-device example comparing two feasible power profiles, their mean and one repair](figure.png)
 

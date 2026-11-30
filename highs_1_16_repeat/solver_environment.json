@@ -1,0 +1,33 @@
+{
+  "python": "3.11.9",
+  "platform": "Windows-10-10.0.19045-SP0",
+  "processor": "Intel64 Family 6 Model 78 Stepping 3, GenuineIntel",
+  "numpy": "1.26.0",
+  "scipy": "1.11.2",
+  "per_solver_limit_s": 1.0,
+  "solver_threads": 1,
+  "solver_presolve": true,
+  "timing_repeats": 5,
+  "input_sha256": "e24e594819b17b7782ed75742b3f3c3256265330ce2c05e5a105e6f5eea57963",
+  "backend": "highspy",
+  "highs": "1.16.0",
+  "highs_build": "f3f113d",
+  "solver_options": {
+    "output_flag": false,
+    "presolve": "on",
+    "threads": 1,
+    "parallel": "off",
+    "random_seed": 0,
+    "time_limit": 1.0
+  },
+  "order_seed": 491,
+  "started_utc": "2026-11-30T21:05:31.420419+00:00",
+  "logical_processors": 4,
+  "math_threads": {
+    "OPENBLAS_NUM_THREADS": "1",
+    "OMP_NUM_THREADS": "1",
+    "MKL_NUM_THREADS": "1"
+  },
+  "clock": "time.perf_counter_ns; elapsed milliseconds",
+  "solver_reuse": "grouped matrices reused per roster; fresh HiGHS instance per solve; no warm start"
+}

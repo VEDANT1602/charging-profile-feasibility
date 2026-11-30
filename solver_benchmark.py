@@ -201,17 +201,17 @@ def measure(func, repeats=3):
     return table, median(measurements)
 
 
-def perform(out, smoke):
+def perform(out, smoke, dispatch_class=Dispatch, environment=None):
     entries, setups, offers, witnesses = [], [], [], {}
     order_rng = random.Random(491)
     # Warm up HiGHS before measuring any configuration.
-    warm = Dispatch([(0, 1, 2, 1)])
+    warm = dispatch_class([(0, 1, 2, 1)])
     warm.solve(np.r_[1, np.zeros(T - 1, dtype=int)], 0, True)
     for block, size, first, last, jobs in cohorts():
         if smoke and (block != 0 or size != 20):
             continue
         opts = alternatives(jobs, T)
-        common, common_ms = measure(lambda: Dispatch(jobs))
+        common, common_ms = measure(lambda: dispatch_class(jobs))
         plain, plain_ms = measure(lambda: screen_tables(alternatives(jobs,T), False))
         custom, custom_ms = measure(lambda: screen_tables(alternatives(jobs,T), True))
         key = f"{block}-{size}"
@@ -226,7 +226,7 @@ def perform(out, smoke):
                 for repeat in range(1 if smoke else REPEATS):
                     methods = list(METHODS)
                     order_rng.shuffle(methods)
-                    for method in methods:
+                    for position, method in enumerate(methods):
                         tic = time.perf_counter_ns()
                         rejection = "none"
                         if method != "direct":
@@ -248,6 +248,8 @@ def perform(out, smoke):
                             statuses.add(status)
                         entries.append(dict(query=qid,fleet=key,family=family,tolerance=tolerance,repeat=repeat,
                                             method=method,status=status,reject=rejection,ms=f"{elapsed:.6f}"))
+                        if environment is not None:
+                            entries[-1]['position'] = position
                 if len(statuses) > 1 or family=="scheduled" and "infeasible" in statuses:
                     raise AssertionError((qid,tolerance,statuses))
         print(f"Completed {key}, {first} through {last}", flush=True)
@@ -260,6 +262,8 @@ def perform(out, smoke):
             "numpy":np.__version__,"scipy":scipy.__version__,"per_solver_limit_s": LIMIT,"solver_threads":1,
             "solver_presolve":False,"timing_repeats":1 if smoke else REPEATS,
             "input_sha256":hashlib.sha256((ROOT/"session_counts.csv").read_bytes()).hexdigest()}
+    if environment is not None:
+        meta.update(environment)
     (out / "solver_environment.json").write_bytes((json.dumps(meta,indent=2)+"\n").encode())
 
 

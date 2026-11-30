@@ -1,8 +1,8 @@
-# When screening charging commitments costs more than solving them
+# Screening versus direct dispatch for sixteen offers on eight-hour charging rosters
 
 **Vedant Thaker · Independent preprint · 30 November 2026**
 
-Would a dispatcher with sixteen offers on the same eight-hour roster save time by screening each one before calling the integer solver? On these twelve rosters of 20 to 100 sessions, direct dispatch was faster on average. [Read the preprint](manuscript.pdf) · [Read the manuscript source](manuscript.md)
+On twelve eight-hour charging rosters, direct integer dispatch with HiGHS 1.16.0 averaged 23.16 ms per exact offer. A parity-conditioned screen followed by the same solver averaged 24.57 ms. Each roster received sixteen offers. [Read the preprint](manuscript.pdf) · [Read the manuscript source](manuscript.md)
 
 ![Two deliverable profiles, an undeliverable average, and a feasible repair](figure.png)
 
@@ -10,16 +10,19 @@ Would a dispatcher with sixteen offers on the same eight-hour roster save time b
 
 - **Small fleets.** Exhaustive enumeration supplies the exact feasible sets for 108 fleets and 66,801 fleet–profile pairs. In the mixed-rating, wide-window group, adding parity-conditioned interval bounds to the continuous relaxation cut false accepts from 3,360 to 147. [Counts](results.csv) · [Counterexamples](witnesses.json)
 - **Workplace-derived fleets.** Twelve rosters of 20, 50 or 100 charging sessions supplied 192 offers. With exact delivery, 59 were infeasible. Allowing one 3.3-kWh energy transfer reduced that count to 44. The largest rosters combine sessions observed on different dates. [Roster construction](prepare_sessions.py) · [Source counts](session_provenance.json) · [Offers](solver_queries.csv)
-- **Solver time.** The conditioned screen caught 30 of 59 impossible exact offers. Adding the continuous relaxation caught 55 of 59. Direct dispatch averaged 7.37 ms per exact offer, compared with 8.17 ms with the conditioned screen. The paired difference was +0.79 ms per offer, calculated before rounding. Resampling the four selected date anchors gave a 95% percentile interval of +0.66 to +1.02 ms. The three rosters at each anchor draw on overlapping source pools. [Timing records](solver_runs.csv) · [Roster differences](timing_by_roster.csv) · [Intervals](timing_intervals.csv)
+- **Current solver time.** With presolve enabled, the conditioned screen was slower at sixteen exact offers on 8 of 12 rosters in the primary run and 9 in a second process. Under the primary fixed-mix projection, pooled break-even occurred at an estimated 45 offers per roster. [First-run clocks](highs_1_16/solver_runs.csv) · [Repeat clocks](highs_1_16_repeat/solver_runs.csv) · [All roster differences and crossings](highs_1_16/roster_costs.csv) · [Pooled estimates](highs_1_16/pooled_costs.csv)
 - **Midpoint construction.** Among the thirteen midpoint offers that failed exact delivery, twelve already had a generating schedule one transfer away. The thirteenth needed a different schedule for its one-transfer repair. [Generator replay](check_midpoints.py)
 - **Decision check.** Under the two contracts, COIN-OR CBC agreed with the archived solver on all 103 infeasible decisions and returned valid schedules for the other 281. [CBC decisions and individual start times](cbc_decisions.csv) · [Independent model](check_cbc.py)
 
 ## Reproduce the study
 
-The archived benchmark used Python 3.11.9, NumPy 1.26.0 and SciPy 1.11.2 with one solver thread. Install Matplotlib to rebuild the figure. From the repository root, run the following commands in a compatible Python environment.
+The current benchmark uses Python 3.11, native highspy 1.16.0 with presolve on, and one HiGHS thread. Both archived runs used `OPENBLAS_NUM_THREADS=1`, `OMP_NUM_THREADS=1` and `MKL_NUM_THREADS=1`. Set these environment variables to `1` before running a fresh timing process. The original comparison used SciPy 1.11.2 with bundled HiGHS 1.2.0 and presolve off.
 
 ```sh
 python -m pip install numpy==1.26.0 scipy==1.11.2 matplotlib pulp==3.3.0 highspy==1.16.0
+python current_benchmark.py --smoke
+python analyze_current.py highs_1_16
+python analyze_current.py highs_1_16_repeat
 python run.py
 python verify.py --all-lp
 python make_figure.py
@@ -40,12 +43,14 @@ In the archived SciPy 1.11.2 build (solver banner HiGHS 1.2.0), presolve returne
 
 The smaller standalone example reduces the 50-session input to six sessions and needs only NumPy and SciPy. It exhaustively enumerates 432 schedules, finds five meeting the offer, and prints the old solver's status with presolve on and off. [Six-session example](six_session_presolve.py)
 
-Write a fresh timing run into a separate directory, then validate its decisions. The benchmark times four pipelines, with five repetitions per offer and contract. It records 7,680 pipeline runs.
+For a fresh current timing run, choose a new output directory. The two published current runs used the same offers, rosters, four randomized pipelines and five repetitions per contract. The analyzer checks every current decision against CBC and reconstructs every feasible schedule. `--write` adds per-roster and pooled CSVs. A blank break-even count denotes nonpositive online saving. The full-cycle count rounds up to whole repetitions of the sixteen-offer mix.
 
 ```sh
-python solver_benchmark.py --output fresh-timings
-python verify_benchmark.py --input fresh-timings --independent
+python current_benchmark.py --output fresh-current
+python analyze_current.py fresh-current --write
 ```
+
+The earlier SciPy-based timings are preserved in the repository root. `python solver_benchmark.py --output fresh-legacy` reruns that comparison. [Legacy timing archive](solver_runs.csv) · [Legacy roster differences](timing_by_roster.csv)
 
 ## Where the sessions came from
 

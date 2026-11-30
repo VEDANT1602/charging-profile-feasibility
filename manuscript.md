@@ -1,11 +1,11 @@
-# When screening charging commitments costs more than solving them
+# Screening versus direct dispatch for sixteen offers on eight-hour charging rosters
 
 **Vedant Thaker**  
 Preprint · 30 November 2026
 
 ## Abstract
 
-Should a dispatcher screen a batch of charging offers or go straight to the integer solver? I compared those choices on 192 constructed offers across twelve workplace-derived rosters of 20 to 100 sessions. Direct scheduling took 7.37 ms per exact offer. A parity-conditioned screen caught 30 of 59 infeasible offers, yet the screened pipeline took 8.17 ms. The paired increase was 0.79 ms per offer (95% bootstrap interval 0.66 to 1.02 ms, resampling the four source-date anchors). Adding a continuous relaxation caught 55 of 59 and took 9.30 ms. An independent solver agreed on all 384 decisions under the exact and one-transfer contracts. At an eight-hour horizon and sixteen offers per roster, direct dispatch was the faster choice on average.
+Should a dispatcher screen an eight-hour charging offer before solving the integer schedule? I compared the two choices on twelve workplace-derived rosters of 20 to 100 sessions, with sixteen constructed offers per roster. A parity-conditioned test caught 30 of 59 impossible exact offers. Direct dispatch with HiGHS 1.16.0 and presolve enabled averaged 23.16 ms per exact offer, including setup. Screening first averaged 24.57 ms and was slower on 8 of 12 rosters. In a second process, screening added 1.20 ms per exact offer. At the same offer mix, the pooled costs gave a projected break-even batch of 45 exact offers per roster in the first run and 90 in the repeat. An independent solver agreed on all 384 decisions under the exact and one-transfer contracts.
 
 ## The missing start time
 
@@ -73,40 +73,63 @@ I considered two contracts. The first requires equality in every hour. The secon
 
 Four pipelines use the same integer backend. The four variants are direct MILP, ordinary intervals before MILP, conditioned intervals before MILP, and conditioned intervals followed by a continuous start-variable LP before MILP. In the last pipeline, the LP and interval tests can admit different repairs under tolerance, making their combined rejection a sufficient test of impossibility only. The workplace-roster LP uses start weights directly. It never enumerates a fleet's hull.
 
-I used the HiGHS backend in SciPy 1.11.2 on a Windows Intel CPU, with one solver thread, a warm-up solve and a one-second limit per solver invocation [9]. Any valid integral incumbent counts as a feasible schedule after checking its group counts, starts and aggregate power. A limit without a witness or proof counts as unresolved. For each query, budget and fleet I timed five repetitions in shuffled pipeline order. I took the median wall time per query, then averaged over queries. For each fleet I also timed three independent constructions of the common grouped model and of each screen from its individual device traces. Each pipeline pays the median of its required setup costs once per batch of 16 offers at a given budget. Offer generation, writing output and independent verification are outside the clock. The LP-plus-MILP pipeline can spend a solver limit at each stage.
+I ran HiGHS 1.16.0 through its native Python interface on an Intel Core i5-6200U running Windows 10 [11]. Both the integer solver and the optional LP had presolve on, one solver thread and a one-second limit per invocation. Each solver call began with a fresh instance and the same grouped constraint matrices. No pipeline reused a solution or basis from an earlier bid. The solver was warmed up once before measurement. Grouped integer starts that reproduced the offered profile within its tolerance counted as witnesses. A timeout without a witness or proof would count as unresolved.
 
-Two offers exposed a problem in the archived SciPy 1.11.2 build, which identifies its HiGHS backend as 1.2.0. With presolve on, individual binary starts rejected one exact 100-session offer, and grouped starts rejected one 50-session offer under tolerance. Each has an explicit schedule. Turning presolve off recovered both. A six-session reduction of the second case permits just 432 start combinations, five of which meet the contract. The old presolver rejects it. HiGHS 1.16.0 solves both original cases with presolve on and off. With presolve on it also agrees on all 384 grouped decisions. The archived timing measurements use the old build with presolve disabled in every arm.
+For each offer and contract I measured all four pipelines five times, shuffling their order at each repetition with the same fixed seed. I took the median for each offer and averaged those medians across the sixteen offers on its roster. For each roster I timed three independent constructions of the common model and of each screen. The median setup cost for each required component was spread over sixteen offers per contract. The clock covered screen evaluation, solver invocation and the immediate witness check. Offer generation, file writing and independent verification were outside it. I repeated the full experiment in a new process on the same machine using the same order. The first run supplies the primary estimates. Neither run dropped slow observations.
+
+The earlier edition timed SciPy 1.11.2 with its bundled HiGHS 1.2.0 [9]. That build rejected two bids with known legal starts when presolve was enabled. In a six-session reduction of one case, five of 432 start combinations satisfy the bid. Turning off presolve recovered both full cases, so the earlier timing study disabled it in every arm. HiGHS 1.16.0 accepts both full cases with presolve on or off. The old measurements are archived separately. The version, interface and presolve setting changed together, so a difference between editions cannot be assigned to presolve alone.
 
 ## Solver time and contract tolerance
 
 The 192 offers yielded 59 rejections under exact delivery and 44 under the one-transfer contract. Ordinary intervals caught 12 and 10 before integer dispatch. Conditioned intervals caught 30 and 11. Adding the continuous LP raised those counts to 55 and 44. I checked the complete decisions with a second solver, COIN-OR CBC 2.10.3 [10]. Its model assigns binary start choices to individual sessions and uses separate per-hour surplus and deficit indicators. CBC agreed on all 103 infeasible decisions and returned schedules for the other 281. Each returned schedule was reconstructed from its starts and checked against the contract. No final decision timed out.
 
-Direct dispatch took 7.37 ms per exact offer (Table 2). Ordinary intervals added 0.04 ms on average, conditioned intervals added 0.79 ms, and adding the LP to the conditioned test cost 1.93 ms over direct dispatch. Those differences use the unrounded timings. The twenty-session group did favor the conditioned screen on the exact contract, at 5.08 ms versus 5.47 ms. The larger fleets reversed that result. With one transfer allowed, the four means were 7.76, 8.25, 9.23 and 10.29 ms per offer.
+On the primary run, direct dispatch took 23.16 ms per exact offer. The conditioned screen added 1.41 ms per offer once setup was counted. A second process gave 18.62 ms for direct dispatch and 19.83 ms for screening. Across the twelve rosters, 9 kept the same sign for this comparison on the second run. The legacy comparison had reported 7.37 and 8.17 ms with the old solver and presolve off. Table 2 reports the current solver in all four columns.
 
-Table 2. Mean milliseconds per offer, including setup spread across 16 offers per fleet. Each size and budget covers 64 offers on four rosters. The last column tests conditioned intervals and the LP before invoking the MILP.
+Table 2. Mean milliseconds per offer on HiGHS 1.16.0 with presolve enabled, primary run. Setup is spread across sixteen offers. Each size and budget covers four rosters and 64 offers.
 
-| Sessions | Repair budget | Direct MILP | Intervals + MILP | Conditioned + MILP | Conditioned + LP + MILP |
+| Sessions | Transfer budget | Direct MILP | Intervals + MILP | Conditioned + MILP | Conditioned + LP + MILP |
 |---:|---:|---:|---:|---:|---:|
-| 20 | 0 | 5.47 | 5.58 | 5.08 | 5.69 |
-| 50 | 0 | 9.97 | 9.76 | 10.91 | 12.10 |
-| 100 | 0 | 6.68 | 6.89 | 8.51 | 10.12 |
-| 20 | 1 | 5.66 | 6.03 | 6.31 | 7.48 |
-| 50 | 1 | 9.04 | 9.39 | 10.45 | 11.36 |
-| 100 | 1 | 8.60 | 9.32 | 10.94 | 12.02 |
+| 20 | 0 | 17.37 | 18.31 | 16.59 | 19.38 |
+| 50 | 0 | 21.35 | 21.55 | 23.58 | 26.77 |
+| 100 | 0 | 30.76 | 32.71 | 33.53 | 35.77 |
+| 20 | 1 | 26.48 | 26.92 | 26.98 | 30.26 |
+| 50 | 1 | 31.27 | 30.57 | 34.31 | 37.27 |
+| 100 | 1 | 38.22 | 38.95 | 40.90 | 40.50 |
 
-I paired the pipelines on each of the twelve rosters. For uncertainty I resampled the four source-date anchors, keeping the three rosters drawn from each anchor’s overlapping source pools together with their offers and repetitions. The 256 ordered draws give a 95% percentile bootstrap interval of 0.66 to 1.02 ms for the conditioned screen’s added cost per exact bid. For ordinary intervals it spans −0.10 to 0.19 ms. With one transfer, the conditioned screen added 1.47 ms (1.24 to 1.64). The four anchors were selected from busy dates. These intervals describe sensitivity to their composition on this machine, and give little information about a new site.
+On the exact contract, screening took longer on 8 of 12 rosters in the primary run and 9 of 12 in the repeat. Table 3 shows every paired difference. Sizes at the same anchor draw from overlapping source pools, and the four anchor dates were selected from busy days. These are twelve observed comparisons on one machine.
+
+Table 3. Exact bids with a batch of sixteen. Δ is conditioned minus direct milliseconds per offer, including setup. Setup is the primary cost of building the conditioned table in milliseconds. B is the projected break-even count under the primary run’s mean offer mix. A dash indicates no finite crossing.
+
+| Source-date anchor | Sessions | Primary Δ | Repeat Δ | Setup | B |
+|---|---:|---:|---:|---:|---:|
+| 2019-10-15 | 20 | −1.70 | +0.48 | 3.52 | 2 |
+| 2019-10-15 | 50 | +1.06 | +1.87 | 13.56 | — |
+| 2019-10-15 | 100 | +3.55 | +5.14 | 66.59 | 109 |
+| 2019-12-03 | 20 | +1.07 | −0.52 | 8.89 | — |
+| 2019-12-03 | 50 | +6.31 | +2.45 | 46.47 | — |
+| 2019-12-03 | 100 | +3.30 | +1.84 | 65.37 | 84 |
+| 2019-12-19 | 20 | −1.05 | −2.01 | 9.48 | 6 |
+| 2019-12-19 | 50 | +5.27 | +1.05 | 74.73 | — |
+| 2019-12-19 | 100 | +1.35 | +1.89 | 26.13 | 93 |
+| 2020-01-30 | 20 | −1.45 | −1.17 | 8.94 | 5 |
+| 2020-01-30 | 50 | −3.68 | +0.38 | 34.01 | 6 |
+| 2020-01-30 | 100 | +2.87 | +3.06 | 66.59 | 52 |
 
 Of 48 random-start midpoints, two failed exact delivery. Of 48 midpoints seeded from low-cost schedules, eleven failed. One transfer repaired all thirteen. These bids were averages made by shifting only one two-unit device. In 65 of the 96 midpoint offers, a generating schedule was exactly one transfer away. That accounted for twelve of the thirteen failed exact bids. For the thirteenth, either parent was two transfers away, so the one-transfer repair had to use a different schedule. The slot-box offers were less forgiving: 46 of 48 failed exact delivery and 44 still failed with a transfer. Every one of the 48 offers made from legal starts passed both contracts.
 
 ## Choosing the acceptance rule
 
-For the workload in Table 2, I would send an exact hourly offer directly to the integer solver. Building the conditioned table took a median 3.53 ms for twenty sessions and 29.18 ms for a hundred. Sixteen offers were too few to recover the cost on average. The screen did reject offers that the continuous relaxation admitted, as the enumeration shows. Whether that pruning pays at longer horizons or on harder integer models remains unmeasured.
+With sixteen exact offers on a roster I had never timed, I would start with direct dispatch. Let C be the extra cost of setting up the conditioned screen and S the direct solver time per offer minus the screened pipeline’s online time per offer. The latter includes the work of screening bids that pass and of rejecting those that fail. For B offers, the projected extra cost per offer is C/B − S. When S is positive, the first integer batch with no extra cost is the ceiling of C/S. When S is zero or negative, extra offers cannot repay a positive setup cost.
+
+The primary run spent 35.36 ms building the conditioned table per roster and saved 0.80 ms per exact offer after setup. With those mean costs, 45 offers per roster would cover setup, or 48 if offers repeat only in whole sixteen-offer cycles. The repeat projected 90 offers. When each roster was evaluated separately, 8 of 12 had positive online savings in the first run and 6 in the repeat. Near zero saving, a small timing difference can move the projected crossing a long way or eliminate it. I timed batches of sixteen. Every other batch size is a projection for the same offer mix and unchanged per-offer cost.
+
+On the 2019-12-03 roster of 50 sessions, screening still cost 3.41 ms more per bid after removing setup. A larger batch cannot recover that per-bid loss at the same mix. Omitting each source date and its three rosters in turn gave pooled crossings from 24 to 620 offers per roster.
 
 The workplace replay uses one campus dataset, a restricted set of busy dates, complete cases and an hourly approximation to charging. Tapering, controlled charging, losses and charger-sharing constraints would alter the feasible set. A bid with a penalty for delay needs a distance-sensitive tolerance. A plausible next deployment test would keep the original power traces at finer resolution and use a real sequence of bids with its contractual tolerance and fleet turnover. The reported timing results describe this eight-hour dispatch problem and this solver configuration.
 
 ## Replication materials and authorship
 
-The artifact includes every timed run, each roster and offer, and the archived and CBC witness schedules. The timing script rebuilds the paired roster differences and their bootstrap intervals. The presolve script replays the two full cases, and the six-session example can run independently of the dataset. Derived session counts retain the source’s CC BY 4.0 attribution.
+The artifact includes both current timing runs, the shuffled order for every measurement, all witness schedules, and the older solver comparison. The analysis script rebuilds Tables 2 and 3 from the raw clocks and computes break-even counts for both contracts and all three screens. The standalone six-session example reproduces the older presolve discrepancy without the dataset. Derived session counts retain the source’s CC BY 4.0 attribution.
 
 I am the sole author. I designed the study and interpreted the results. I used OpenAI Codex to help develop the methods, write and run the analysis code, and draft the manuscript. A local Qwen2.5 model suggested line edits to an earlier draft.
 
@@ -131,3 +154,5 @@ I am the sole author. I designed the study and interpreted the results. I used O
 [9] SciPy developers. scipy.optimize.milp. SciPy 1.11.2 API reference, 2023. https://docs.scipy.org/doc/scipy-1.11.2/reference/generated/scipy.optimize.milp.html
 
 [10] COIN-OR Cbc developers. COIN-OR Branch-and-Cut solver. The independent audit used CBC 2.10.3 distributed with PuLP 3.3.0. https://github.com/coin-or/Cbc
+
+[11] HiGHS developers. HiGHS v1.16.0, release and solver changes. 2026. https://github.com/ERGO-Code/HiGHS/releases/tag/v1.16.0

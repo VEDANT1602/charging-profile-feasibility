@@ -58,8 +58,6 @@ Christopher Neuman, Andrew Meintz and Myungsoo Jun released the NREL workplace c
 
 To reconstruct the derived counts from the Oak Ridge CSV export, run `python prepare_sessions.py --source path/to/export.csv`. The archive records the input SHA-256 in the provenance file.
 
-## Intended venue
+## Archived edition
 
-IEEE Transactions on Smart Grid covers demand response and electric-vehicle integration. The paper addresses the customer-side feasibility of an hourly charging commitment. [Publisher's scope](https://ieee-pes.org/publications/transactions-on-smart-grid/)
-
-[Download the latest preprint](https://github.com/VEDANT1602/charging-profile-feasibility/releases/latest)
+The report and its supporting files are available in the [GitHub preprint release](https://github.com/VEDANT1602/charging-profile-feasibility/releases/tag/preprint-v4.1). [Technical-report catalog](https://github.com/VEDANT1602/research-library/blob/main/CATALOG.md)
